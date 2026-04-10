@@ -43,6 +43,36 @@ npm run build
 npm run preview
 ```
 
+## Android (Google Play)
+
+The web app is wrapped with [Capacitor](https://capacitorjs.com/) so you can ship an **Android App Bundle (AAB)** to Google Play.
+
+**Prerequisites:** [Android Studio](https://developer.android.com/studio) with Android SDK, JDK 17+, and a Play Console listing.
+
+1. Sync web assets into the native project:
+
+   ```bash
+   npm run cap:sync
+   ```
+
+2. Open the Android project:
+
+   ```bash
+   npm run android:open
+   ```
+
+3. **Release signing (required for Play):** In Android Studio, use **Build → Generate Signed App Bundle**, or create a keystore and wire it in `android/app/build.gradle` under `signingConfigs` / `buildTypes.release`. Do not commit keystore files or passwords.
+
+4. In Play Console, bump **`versionCode`** / **`versionName`** in `android/app/build.gradle` for each upload.
+
+5. Upload the **AAB** from `android/app/release/` (or Gradle output) and complete store listing, content rating, and privacy (this app uses **local storage only** on device; no third‑party analytics are included in the open-source build).
+
+For a quick device run after sync:
+
+```bash
+npm run android:run
+```
+
 ## Subscription Model
 
 - **Free tier**: 3 active boards, basic templates

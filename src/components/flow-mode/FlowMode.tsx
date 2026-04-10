@@ -1,4 +1,4 @@
-import { memo, useState, useEffect, useCallback, useRef } from 'react';
+import { memo, useState, useEffect, useCallback, useSyncExternalStore } from 'react';
 import {
   Play,
   Square,
@@ -23,42 +23,54 @@ const ambientSounds = [
 export const FlowMode = memo(() => {
   const { flowSession, startFlowSession, stopFlowSession, updateFlowSession, theme } = useAppStore();
   const [showPanel, setShowPanel] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const isDark = theme === 'dark';
-  const totalSeconds = flowSession.pomodoroMinutes * 60;
-  const progress = flowSession.isActive ? Math.min(elapsed / totalSeconds, 1) : 0;
-  const remainingSeconds = Math.max(totalSeconds - elapsed, 0);
+  const phaseTotalSeconds =
+    flowSession.currentPhase === 'focus'
+      ? flowSession.pomodoroMinutes * 60
+      : flowSession.breakMinutes * 60;
+
+  const subscribeClock = useCallback(
+    (onStoreChange: () => void) => {
+      if (!flowSession.isActive || flowSession.startTime == null) {
+        return () => {};
+      }
+      const id = setInterval(onStoreChange, 1000);
+      return () => clearInterval(id);
+    },
+    [flowSession.isActive, flowSession.startTime]
+  );
+
+  const now = useSyncExternalStore(subscribeClock, () => Date.now(), () => Date.now());
+
+  const elapsed =
+    flowSession.isActive && flowSession.startTime != null
+      ? Math.floor((now - flowSession.startTime) / 1000)
+      : 0;
+
+  const progress = flowSession.isActive ? Math.min(elapsed / phaseTotalSeconds, 1) : 0;
+  const remainingSeconds = Math.max(phaseTotalSeconds - elapsed, 0);
   const minutes = Math.floor(remainingSeconds / 60);
   const seconds = remainingSeconds % 60;
 
   useEffect(() => {
-    if (flowSession.isActive && flowSession.startTime) {
-      intervalRef.current = setInterval(() => {
-        setElapsed(Math.floor((Date.now() - flowSession.startTime!) / 1000));
-      }, 1000);
-    } else {
-      setElapsed(0);
-    }
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
-  }, [flowSession.isActive, flowSession.startTime]);
+    if (!flowSession.isActive || flowSession.startTime == null) return;
+    if (elapsed < phaseTotalSeconds) return;
 
-  useEffect(() => {
-    if (elapsed >= totalSeconds && flowSession.isActive) {
-      if (flowSession.currentPhase === 'focus') {
-        updateFlowSession({ currentPhase: 'break' });
-      } else {
-        stopFlowSession();
-      }
-      setElapsed(0);
-      if (flowSession.startTime) {
-        updateFlowSession({ startTime: Date.now() });
-      }
+    if (flowSession.currentPhase === 'focus') {
+      updateFlowSession({ currentPhase: 'break', startTime: Date.now() });
+    } else {
+      stopFlowSession();
     }
-  }, [elapsed, totalSeconds, flowSession, updateFlowSession, stopFlowSession]);
+  }, [
+    elapsed,
+    phaseTotalSeconds,
+    flowSession.isActive,
+    flowSession.startTime,
+    flowSession.currentPhase,
+    updateFlowSession,
+    stopFlowSession,
+  ]);
 
   const toggleSession = useCallback(() => {
     if (flowSession.isActive) {
