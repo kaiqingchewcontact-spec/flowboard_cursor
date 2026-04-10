@@ -22,7 +22,7 @@ import { v4 as uuid } from 'uuid';
 import { toPng } from 'html-to-image';
 
 import { useAppStore } from '../store';
-import type { FlowNode, FlowEdge, FlowNodeData } from '../types';
+import type { FlowNode, FlowEdge, FlowNodeData, ShapeData } from '../types';
 
 import { StickyNoteNode } from './nodes/StickyNoteNode';
 import { TaskCardNode } from './nodes/TaskCardNode';
@@ -247,7 +247,7 @@ export function Canvas() {
               const d = node.data as unknown as FlowNodeData;
               if (d.type === 'stickyNote') return '#fef08a';
               if (d.type === 'taskCard') return '#6366f1';
-              if (d.type === 'shape') return (d as any).fillColor || '#6366f1';
+              if (d.type === 'shape') return (d as ShapeData).fillColor || '#6366f1';
               return '#888';
             }}
           />
